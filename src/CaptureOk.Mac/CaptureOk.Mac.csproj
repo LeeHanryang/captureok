@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 맥판. macOS에서만 빌드한다 (CaptureOk.sln에는 넣지 않는다 — Windows 빌드에 맥 워크로드가 필요해지지 않게). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-macos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>12.3</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>osx-arm64;osx-x64</RuntimeIdentifiers>
+    <AssemblyName>CaptureOK</AssemblyName>
+    <RootNamespace>CaptureOk.Mac</RootNamespace>
+    <ApplicationId>io.github.leehanryang.captureok</ApplicationId>
+    <ApplicationTitle>CaptureOK</ApplicationTitle>
+    <!-- 맥판 시험판 버전. Directory.Build.props의 공용 버전(Windows판)과 따로 간다. -->
+    <Version>0.1.0</Version>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>0.1.0</ApplicationVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 임시(ad-hoc) 서명. 배포용 dmg는 installer/mac/build-dmg.sh가 다시 서명하고 검사한다. -->
+    <EnableCodeSigning>true</EnableCodeSigning>
+    <CodesignKey>-</CodesignKey>
+    <CreatePackage>false</CreatePackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CaptureOk.Core\CaptureOk.Core.csproj" />
+  </ItemGroup>
+
+</Project>

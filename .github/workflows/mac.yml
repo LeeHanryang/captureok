@@ -1,0 +1,46 @@
+name: mac
+
+on:
+  push:
+    branches: [mac, main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Xcode 고르기 (가장 새 버전)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: 맥 워크로드 설치
+        run: dotnet workload install macos
+
+      - name: 테스트
+        run: dotnet test tests/CaptureOk.Mac.Tests -c Release
+
+      - name: 빌드 (유니버설)
+        run: dotnet publish src/CaptureOk.Mac/CaptureOk.Mac.csproj -c Release -p:ValidateXcodeVersion=false
+
+      - name: dmg 만들기
+        run: |
+          APP="$(find src/CaptureOk.Mac/bin/Release -name CaptureOK.app -type d -not -path '*/osx-*' | head -1)"
+          echo "앱: $APP"
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+          chmod +x installer/mac/build-dmg.sh
+          installer/mac/build-dmg.sh "$APP" "$VERSION" out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CaptureOK-mac-dmg
+          path: out/*.dmg
+          if-no-files-found: error

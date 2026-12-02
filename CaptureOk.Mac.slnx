@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CaptureOk.Core/CaptureOk.Core.csproj" />
+    <Project Path="src/CaptureOk.Mac/CaptureOk.Mac.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CaptureOk.Mac.Tests/CaptureOk.Mac.Tests.csproj" />
+  </Folder>
+</Solution>
