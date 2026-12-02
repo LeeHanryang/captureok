@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CaptureOk.Mac.Logic;
 
@@ -9,16 +10,20 @@ public sealed class MacState
     public uint? LastRegionDisplayId { get; set; }
 }
 
+/// <summary>소스 생성 JSON (맥 앱의 트리밍에서도 안전하게).</summary>
+[JsonSerializable(typeof(MacState))]
+[JsonSourceGenerationOptions(WriteIndented = true)]
+internal sealed partial class MacStateJson : JsonSerializerContext;
+
 public sealed class MacStateStore(string path)
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     /// <summary>파일이 없거나 깨졌으면 새 상태.</summary>
     public MacState Load()
     {
         try
         {
-            return File.Exists(path) ? JsonSerializer.Deserialize<MacState>(File.ReadAllText(path), Options) ?? new MacState() : new MacState();
+            return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), MacStateJson.Default.MacState) ?? new MacState() : new MacState();
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -30,7 +35,7 @@ public sealed class MacStateStore(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(state, Options));
+        File.WriteAllText(temp, JsonSerializer.Serialize(state, MacStateJson.Default.MacState));
         File.Move(temp, path, overwrite: true);
     }
 }

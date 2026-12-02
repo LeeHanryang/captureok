@@ -90,7 +90,7 @@ internal static class ScreenCapturer
             Width = (nuint)info.PixelWidth,
             Height = (nuint)info.PixelHeight,
             ShowsCursor = false,
-            ColorSpaceName = CGColorSpaceNames.Srgb,
+            WeakColorSpaceName = CGColorSpaceNames.Srgb, // sRGB로 받아 편집·저장 색이 화면과 맞게
         };
         using var grabber = new FrameGrabber(info);
         using var stream = new SCStream(filter, config, null);
@@ -185,7 +185,7 @@ internal static class ScreenCapturer
             if (StatusKey is null) return true;
             var attachments = sampleBuffer.GetSampleAttachments(false);
             if (attachments is null || attachments.Length == 0) return true;
-            return attachments[0].Dictionary.ObjectForKey(StatusKey) is not NSNumber status || status.Int32Value == FrameComplete;
+            return attachments[0]?.Dictionary?.ObjectForKey(StatusKey) is not NSNumber status || status.Int32Value == FrameComplete;
         }
 
         private static NSString? LoadStatusKey()

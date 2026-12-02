@@ -19,6 +19,8 @@
     <EnableCodeSigning>true</EnableCodeSigning>
     <CodesignKey>-</CodesignKey>
     <CreatePackage>false</CreatePackage>
+    <!-- 설정 JSON(Core)이 리플렉션을 쓰므로 코드를 잘라 내지 않는다. -->
+    <LinkMode>None</LinkMode>
   </PropertyGroup>
 
   <ItemGroup>

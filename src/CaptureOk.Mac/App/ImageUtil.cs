@@ -7,7 +7,7 @@ namespace CaptureOk.Mac;
 /// <summary>BGRA 바이트 ↔ CGImage, 색, 뒤집힌(왼쪽 위 원점) 좌표에서 이미지 그리기.</summary>
 internal static class ImageUtil
 {
-    public static readonly CGColorSpace Srgb = CGColorSpace.CreateSrgb();
+    public static readonly CGColorSpace Srgb = CGColorSpace.CreateSrgb()!;
 
     /// <summary>BGRA(알파 무시) 바이트로 CGImage를 만든다. 바이트 배열은 이미지가 살아 있는 동안 그대로 둬야 한다.</summary>
     public static CGImage ToCGImage(byte[] bgra, int width, int height)

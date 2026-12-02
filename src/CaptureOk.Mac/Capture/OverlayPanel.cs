@@ -15,10 +15,9 @@ internal sealed class OverlayPanel : NSPanel
         Level = NSWindowLevel.ScreenSaver; // 메뉴 막대·Dock 위
         CollectionBehavior = NSWindowCollectionBehavior.CanJoinAllSpaces | NSWindowCollectionBehavior.FullScreenAuxiliary
             | NSWindowCollectionBehavior.Stationary | NSWindowCollectionBehavior.IgnoresCycle;
-        Opaque = true;
+        IsOpaque = true;
         BackgroundColor = NSColor.Black;
         HasShadow = false;
-        ReleasedWhenClosed = false;
         AcceptsMouseMovedEvents = true;
         HidesOnDeactivate = false;
         SetFrame(frame, false);

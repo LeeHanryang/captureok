@@ -46,8 +46,8 @@ internal static class ImageExport
         {
             using var props = new NSMutableDictionary();
             var dpi = NSNumber.FromDouble(ExportInfo.PngDpi(scale));
-            props.SetValueForKey(dpi, CGImageProperties.DPIWidth);
-            props.SetValueForKey(dpi, CGImageProperties.DPIHeight);
+            props.SetValueForKey(dpi, ImageIO.CGImageProperties.DPIWidth);
+            props.SetValueForKey(dpi, ImageIO.CGImageProperties.DPIHeight);
             dest.AddImage(image, props);
             if (!dest.Close()) throw new InvalidOperationException("PNG를 만들지 못했습니다.");
         }

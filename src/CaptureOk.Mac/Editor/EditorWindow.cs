@@ -15,8 +15,7 @@ internal sealed class EditorWindow : NSWindow
     public EditorWindow(EditorWindowController controller, CGRect frame)
         : base(frame, NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable, NSBackingStore.Buffered, false)
     {
-        _controller = controller;
-        ReleasedWhenClosed = false;
+        _controller = controller; // 닫아도 해제되지 않는다 (.NET 바인딩의 NSWindow 기본값)
     }
 
     [Export("saveDocument:")]
