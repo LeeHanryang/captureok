@@ -12,6 +12,7 @@ using CaptureOk.Core.Files;
 using CaptureOk.Core.Geometry;
 using CaptureOk.Core.Hotkeys;
 using CaptureOk.Core.Settings;
+using CaptureOk.Hotkeys;
 using Microsoft.Win32;
 using Wpf.Ui.Controls;
 using Button = Wpf.Ui.Controls.Button;
@@ -80,8 +81,9 @@ internal sealed partial class SettingsWindow : FluentWindow
         Nav.SelectedIndex = 0;
     }
 
-    public void ShowAndActivate()
+    public void ShowAndActivate(SettingsPage? page = null)
     {
+        if (page is not null && Array.FindIndex(Pages, p => p.Page == page) is >= 0 and var index) Nav.SelectedIndex = index;
         ShowPage();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
@@ -168,10 +170,11 @@ internal sealed partial class SettingsWindow : FluentWindow
     {
         Add(Hint("칸을 누르고 원하는 키를 누르세요. Backspace = 지우기. 방식마다 2개까지 쓸 수 있습니다."));
         if (S.Hotkeys.Values.SelectMany(v => v).Any(k => string.Equals(HotkeyGesture.Display(k), "PrtSc", StringComparison.Ordinal))
-            && App.WindowsPrintScreenOpensSnipping())
+            && PrintScreenSnipping.Current.IsEnabled)
         {
-            Add(Row("PrintScreen을 Windows가 가로채는 중", "설정 > 접근성 > 키보드 > 'Print Screen 키를 사용하여 화면 캡처 열기'를 끄면 CaptureOK가 받습니다",
-                ActionButton("Windows 설정 열기", () => OpenUri("ms-settings:easeofaccess-keyboard"))));
+            Add(Row("PrtSc 키를 Windows 캡처 도구가 쓰는 중",
+                "Windows 설정의 'Print Screen 키를 사용하여 화면 캡처 열기'(Bluetooth 및 장치 > 키보드)가 켜져 있어 PrtSc가 CaptureOK로 오지 않습니다",
+                ActionButton("끄기", DisableWindowsPrintScreen)));
         }
         foreach (var (mode, name) in HotkeyModes)
         {
@@ -425,6 +428,23 @@ internal sealed partial class SettingsWindow : FluentWindow
         Directory.CreateDirectory(folder);
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
     });
+
+    /// <summary>Windows 설정의 PrtSc → 캡처 도구 연결을 끈다. CaptureOK를 제거하면 원래대로 돌아간다.</summary>
+    private void DisableWindowsPrintScreen()
+    {
+        try
+        {
+            PrintScreenSnipping.Current.Disable();
+            AppLog.Write("Windows 설정의 PrintScreen → 캡처 도구 연결을 끔");
+            ShowPage();
+            Status.Text = "PrtSc 키를 CaptureOK가 받도록 바꿨습니다. 바로 안 되면 로그아웃했다가 다시 로그인하세요.";
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            AppLog.Write($"PrintScreen 설정 끄기 실패: {ex.Message}");
+            Status.Text = $"끄지 못했습니다: {ex.Message}. Windows 설정 > Bluetooth 및 장치 > 키보드에서 직접 꺼 주세요.";
+        }
+    }
 
     private void OpenUri(string uri) => Run("열기", () => Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }));
 

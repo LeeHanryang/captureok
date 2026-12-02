@@ -177,11 +177,13 @@ public partial class App : Application
 
     private SettingsWindow? _settingsWindow;
 
-    internal void OpenSettings()
+    internal void OpenSettings() => OpenSettings(null);
+
+    internal void OpenSettings(SettingsPage? page)
     {
         AppLog.Write("환경설정 열기");
         _settingsWindow ??= new SettingsWindow(this);
-        _settingsWindow.ShowAndActivate();
+        _settingsWindow.ShowAndActivate(page);
     }
 
     /// <summary>지난번에 고정해 둔 캡처를 편집 상태째 목록에 되살린다 (깨진 것은 로그만 남기고 건너뜀).</summary>
@@ -212,19 +214,13 @@ public partial class App : Application
         }
 
         var usesPrintScreen = map.Values.SelectMany(v => v).Any(k => string.Equals(k.Trim(), "PrintScreen", StringComparison.OrdinalIgnoreCase));
-        if (usesPrintScreen && WindowsPrintScreenOpensSnipping())
+        if (usesPrintScreen && PrintScreenSnipping.Current.IsEnabled)
         {
             AppLog.Write("Windows 설정이 PrintScreen을 캡처 도구에 연결하고 있음");
-            _tray?.ShowBalloon("PrintScreen 키를 Windows가 가로채고 있습니다",
-                "설정 > 접근성 > 키보드 > 'Print Screen 키를 사용하여 화면 캡처 열기'를 끄면 CaptureOK가 PrintScreen을 받습니다.");
+            _tray?.ShowBalloon("PrtSc 키를 Windows 캡처 도구가 쓰고 있습니다",
+                "클릭하면 환경설정 > 단축키에서 Windows 쪽 연결을 끌 수 있습니다.",
+                clicked: () => OpenSettings(SettingsPage.Hotkeys));
         }
-    }
-
-    /// <summary>Windows 11 기본값은 켜짐이라, 값이 없으면 켜진 것으로 본다.</summary>
-    internal static bool WindowsPrintScreenOpensSnipping()
-    {
-        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Keyboard");
-        return key?.GetValue("PrintScreenKeyForSnippingEnabled") is not int value || value != 0;
     }
 
     /// <summary>앱 실행 중 사용자가 settings.json을 고치면 다시 불러오고 단축키를 다시 등록한다.</summary>

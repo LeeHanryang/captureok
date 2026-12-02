@@ -47,6 +47,7 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 [Tasks]
 Name: "autostart"; Description: "Windows 시작 시 자동 실행"
 Name: "desktopicon"; Description: "바탕 화면에 바로 가기 만들기"; Flags: unchecked
+Name: "printscreen"; Description: "PrtSc 키로 CaptureOK 쓰기 (Windows 캡처 도구의 PrtSc 연결 끄기, 제거하면 되돌림)"
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -74,6 +75,48 @@ Filename: "{app}\{#AppExe}"; Description: "CaptureOK 실행"; Flags: nowait post
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  { Windows 설정 "Print Screen 키를 사용하여 화면 캡처 열기". 앱의 PrintScreenSnipping.cs와 같은 값을 쓴다 }
+  KeyboardKey = 'Control Panel\Keyboard';
+  SnippingValue = 'PrintScreenKeyForSnippingEnabled';
+  AppKey = 'Software\CaptureOk';
+  BackupValue = 'PrintScreenSnippingBefore';
+
+{ 끄기 전 값을 남기고(처음 한 번만) 끈다 }
+procedure DisableSnippingPrintScreen();
+var
+  Before: Cardinal;
+  Saved: String;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, AppKey, BackupValue, Saved) then
+  begin
+    if RegQueryDWordValue(HKEY_CURRENT_USER, KeyboardKey, SnippingValue, Before) then
+      Saved := IntToStr(Before)
+    else
+      Saved := 'none';
+    RegWriteStringValue(HKEY_CURRENT_USER, AppKey, BackupValue, Saved);
+  end;
+  RegWriteDWordValue(HKEY_CURRENT_USER, KeyboardKey, SnippingValue, 0);
+end;
+
+{ 설치 프로그램이나 앱이 껐다면 원래 값으로 되돌린다 }
+procedure RestoreSnippingPrintScreen();
+var
+  Saved: String;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, AppKey, BackupValue, Saved) then Exit;
+  if Saved = 'none' then
+    RegDeleteValue(HKEY_CURRENT_USER, KeyboardKey, SnippingValue)
+  else
+    RegWriteDWordValue(HKEY_CURRENT_USER, KeyboardKey, SnippingValue, StrToIntDef(Saved, 1));
+  RegDeleteValue(HKEY_CURRENT_USER, AppKey, BackupValue);
+  RegDeleteKeyIfEmpty(HKEY_CURRENT_USER, AppKey);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('printscreen') then
+    DisableSnippingPrintScreen();
+end;
 
 function IsAppRunning(): Boolean;
 begin
@@ -154,6 +197,7 @@ begin
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'CaptureOk');
     { 1.5.0이 저장 알림(Windows 알림)을 띄우려고 등록한 앱 이름·아이콘 (이후 버전은 시작할 때 지움) }
     RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\AppUserModelId\LeeHanryang.CaptureOK');
+    RestoreSnippingPrintScreen();
   end;
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent() then
     if MsgBox('환경설정과 고정한 캡처도 지울까요?' + #13#10 + #13#10 +

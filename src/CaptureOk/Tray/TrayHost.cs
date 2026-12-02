@@ -66,9 +66,9 @@ internal sealed class TrayHost : IDisposable
             item.ShortcutKeyDisplayString = hotkeys.TryGetValue(mode, out var keys) ? keys.Select(HotkeyGesture.Display).FirstOrDefault(k => k.Length > 0) ?? "" : "";
     }
 
-    public void ShowBalloon(string title, string text, ToolTipIcon icon = ToolTipIcon.Info)
+    public void ShowBalloon(string title, string text, ToolTipIcon icon = ToolTipIcon.Info, Action? clicked = null)
     {
-        _balloonClicked = null;
+        _balloonClicked = clicked;
         _icon.ShowBalloonTip(4000, title, text, icon);
     }
 
