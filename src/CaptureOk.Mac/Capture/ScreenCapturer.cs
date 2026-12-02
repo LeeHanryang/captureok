@@ -9,6 +9,9 @@ using ScreenCaptureKit;
 
 namespace CaptureOk.Mac.Capture;
 
+/// <summary>권한 말고 다른 이유로 캡처하지 못함 (사용자에게 이유를 알린다).</summary>
+public sealed class CaptureFailedException(string message) : Exception(message);
+
 /// <summary>화면 한 장의 물리 픽셀 BGRA (화면 왼쪽 위 원점).</summary>
 public sealed record CapturedDisplay(DisplayInfo Info, byte[] Bgra, int Width, int Height);
 
@@ -22,41 +25,45 @@ internal static class ScreenCapturer
     private const long UserDeclinedError = -3801; // SCStreamErrorUserDeclined
     private static readonly DispatchQueue Queue = new("io.github.leehanryang.captureok.frames");
 
-    /// <returns>권한이 없거나 실패하면 null (안내는 이 안에서 띄운다).</returns>
+    /// <returns>권한이 없으면 안내를 띄우고 null. 그 밖의 실패는 <see cref="CaptureFailedException"/> (호출자가 알린다).</returns>
     public static async Task<IReadOnlyList<CapturedDisplay>?> CaptureAsync(IReadOnlyList<DisplayInfo> displays)
     {
-        if (displays.Count == 0 || !PermissionGuide.Ensure()) return null;
+        if (displays.Count == 0) throw new CaptureFailedException("연결된 화면을 찾지 못했습니다.");
+        if (!PermissionGuide.Ensure()) return null;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         SCShareableContent content;
         try
         {
             content = await GetContentAsync();
         }
+        catch (NSErrorException ex) when (ex.Error.Code == UserDeclinedError || !CoreGraphicsPermission())
+        {
+            AppLog.Write($"화면 목록을 가져오지 못함(권한): {ex.Error.Code} {ex.Error.LocalizedDescription}");
+            PermissionGuide.Show();
+            return null;
+        }
         catch (NSErrorException ex)
         {
             AppLog.Write($"화면 목록을 가져오지 못함: {ex.Error.Code} {ex.Error.LocalizedDescription}");
-            PermissionGuide.Show();
-            return null;
+            throw new CaptureFailedException($"화면 목록을 가져오지 못했습니다. ({ex.Error.LocalizedDescription})");
         }
 
         try
         {
-            var jobs = new List<Task<CapturedDisplay?>>();
+            var jobs = new List<Task<CapturedDisplay>>();
             foreach (var info in displays)
             {
                 var display = content.Displays.FirstOrDefault(d => d.DisplayId == info.Id);
                 if (display is null)
                 {
                     AppLog.Write($"화면 {info.Id}를 캡처 목록에서 찾지 못함");
-                    continue;
+                    throw new CaptureFailedException("화면 구성이 바뀐 것 같습니다. 잠시 뒤 다시 캡처해 주세요.");
                 }
                 jobs.Add(CaptureOneAsync(display, info));
             }
-            if (jobs.Count == 0) return null;
             var shots = await Task.WhenAll(jobs);
-            if (shots.Any(s => s is null)) return null;
             AppLog.Write($"화면 {shots.Length}개 캡처 {clock.ElapsedMilliseconds}ms");
-            return shots!;
+            return shots;
         }
         catch (NSErrorException ex) when (ex.Error.Code == UserDeclinedError)
         {
@@ -64,11 +71,18 @@ internal static class ScreenCapturer
             PermissionGuide.Show();
             return null;
         }
+        catch (NSErrorException ex)
+        {
+            AppLog.Write($"캡처 시작 실패: {ex.Error.Code} {ex.Error.LocalizedDescription}");
+            throw new CaptureFailedException($"화면을 캡처하지 못했습니다. ({ex.Error.LocalizedDescription})");
+        }
         finally
         {
             content.Dispose();
         }
     }
+
+    private static bool CoreGraphicsPermission() => CaptureOk.Mac.Native.CoreGraphicsNative.CGPreflightScreenCaptureAccess();
 
     private static Task<SCShareableContent> GetContentAsync()
     {
@@ -76,13 +90,13 @@ internal static class ScreenCapturer
         SCShareableContent.GetShareableContent((content, error) =>
         {
             if (error is not null) tcs.TrySetException(new NSErrorException(error));
-            else if (content is null) tcs.TrySetException(new InvalidOperationException("화면 목록이 비어 있습니다."));
+            else if (content is null) tcs.TrySetException(new CaptureFailedException("화면 목록이 비어 있습니다."));
             else tcs.TrySetResult(content);
         });
         return tcs.Task;
     }
 
-    private static async Task<CapturedDisplay?> CaptureOneAsync(SCDisplay display, DisplayInfo info)
+    private static async Task<CapturedDisplay> CaptureOneAsync(SCDisplay display, DisplayInfo info)
     {
         using var filter = new SCContentFilter(display, [], SCContentFilterOption.Exclude);
         using var config = new SCStreamConfiguration
@@ -97,15 +111,19 @@ internal static class ScreenCapturer
         if (!stream.AddStreamOutput(grabber, SCStreamOutputType.Screen, Queue, out var addError))
         {
             AppLog.Write($"캡처 출력 연결 실패: {addError?.LocalizedDescription}");
-            return null;
+            throw new CaptureFailedException("화면 캡처를 시작하지 못했습니다.");
         }
 
         try
         {
             await RunAsync(done => stream.StartCapture(error => done(error)));
             var first = await Task.WhenAny(grabber.Frame, Task.Delay(FrameTimeout));
-            if (first != grabber.Frame) AppLog.Write($"화면 {info.Id}: {FrameTimeout.TotalSeconds}초 안에 프레임이 오지 않음");
-            return first == grabber.Frame ? await grabber.Frame : null;
+            if (first != grabber.Frame)
+            {
+                AppLog.Write($"화면 {info.Id}: {FrameTimeout.TotalSeconds}초 안에 프레임이 오지 않음");
+                throw new CaptureFailedException("화면이 응답하지 않습니다. 잠시 뒤 다시 캡처해 주세요.");
+            }
+            return await grabber.Frame ?? throw new CaptureFailedException("화면 이미지를 읽지 못했습니다.");
         }
         finally
         {

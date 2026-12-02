@@ -136,8 +136,13 @@ internal sealed class CanvasView : NSView
     /// <summary>키 입력. 처리했으면 true.</summary>
     public Func<NSEvent, bool>? KeyPressed { get; set; }
 
-    /// <summary>⌘+스크롤·핀치로 확대율을 바꿀 때 (배수).</summary>
-    public event Action<double>? ZoomRequested;
+    /// <summary>⌘+스크롤로 확대율을 단계만큼 바꿀 때 (+ 확대, − 축소).</summary>
+    public event Action<int>? ZoomStepRequested;
+
+    /// <summary>트랙패드 핀치 (배율 변화량).</summary>
+    public event Action<double>? PinchRequested;
+
+    private readonly CaptureOk.Mac.Logic.ScrollZoom _scrollZoom = new();
 
     public PointD ToImage(CGPoint pt) => new(pt.X / Scale + View.X, pt.Y / Scale + View.Y);
 
@@ -263,8 +268,8 @@ internal sealed class CanvasView : NSView
         if (theEvent is null) return;
         if (theEvent.ModifierFlags.HasFlag(NSEventModifierMask.CommandKeyMask))
         {
-            var dy = (double)theEvent.ScrollingDeltaY;
-            if (dy != 0) ZoomRequested?.Invoke(dy > 0 ? 1.1 : 1 / 1.1);
+            var steps = _scrollZoom.Add(theEvent.ScrollingDeltaY, theEvent.HasPreciseScrollingDeltas, theEvent.MomentumPhase != NSEventPhase.None);
+            if (steps != 0) ZoomStepRequested?.Invoke(steps);
             return;
         }
         base.ScrollWheel(theEvent);
@@ -272,7 +277,7 @@ internal sealed class CanvasView : NSView
 
     public override void MagnifyWithEvent(NSEvent? theEvent)
     {
-        if (theEvent is not null) ZoomRequested?.Invoke(1 + (double)theEvent.Magnification);
+        if (theEvent is not null) PinchRequested?.Invoke(theEvent.Magnification);
     }
 
     public override void MouseMoved(NSEvent? theEvent)
@@ -528,9 +533,9 @@ internal sealed class CanvasView : NSView
             _previewRunning = false;
             if (pixels is not null && _drawing && generation == _previewGeneration && ReferenceEquals(cache, _image?.Effects))
             {
-                var remember = job == _latestJob; // 마지막 영역이면 캐시에 넣어 놓을 때 다시 계산하지 않게
-                var (image, area) = cache.Finish(job, pixels, remember);
-                SetEffectPreview((image, area, !remember));
+                // 미리보기 이미지는 캐시에 넣지 않고 따로 갖는다 (캐시가 밀어내며 해제한 이미지를 그리지 않게).
+                var (image, area) = cache.Finish(job, pixels, remember: false);
+                SetEffectPreview((image, area, true));
                 NeedsDisplay = true;
             }
             if (_queuedJob is { } next && _image?.Effects is { } current)

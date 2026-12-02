@@ -16,9 +16,11 @@ internal static class PermissionGuide
         if (CoreGraphicsNative.CGPreflightScreenCaptureAccess()) return true;
         if (!_requested)
         {
-            // 처음 한 번: 앱을 설정의 목록에 올리고 시스템 확인 창을 띄운다.
+            // 처음 한 번: 앱을 설정의 목록에 올리고 시스템 확인 창을 띄운다. 시스템 창과 겹치지 않게 우리 안내는 다음 시도부터.
             _requested = true;
             if (CoreGraphicsNative.CGRequestScreenCaptureAccess()) return true;
+            AppLog.Write("화면 기록 권한 요청 (시스템 확인 창)");
+            return false;
         }
         AppLog.Write("화면 기록 권한 없음");
         Show();

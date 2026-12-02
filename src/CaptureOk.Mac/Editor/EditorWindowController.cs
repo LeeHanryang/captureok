@@ -111,7 +111,14 @@ internal sealed class EditorWindowController
             OnDocumentChanged();
         };
         _canvas.KeyPressed = HandleKey;
-        _canvas.ZoomRequested += factor => SetZoom(_zoom * factor);
+        _canvas.ZoomStepRequested += ZoomBy;
+        _canvas.PinchRequested += magnification =>
+        {
+            if (_doc is null) return;
+            _fitToWindow = false;
+            _zoom = EditorZoom.Scale(_zoom, magnification);
+            UpdateImageSize();
+        };
 
         _scroll.ContentView.PostsFrameChangedNotifications = true;
         NSNotificationCenter.DefaultCenter.AddObserver(NSView.FrameChangedNotification, _ => OnClipResized(), _scroll.ContentView);
@@ -564,11 +571,12 @@ internal sealed class EditorWindowController
         UpdateImageSize();
     }
 
-    public void ZoomBy(int direction)
+    /// <param name="steps">+ 확대, − 축소 (한 단계 10%).</param>
+    public void ZoomBy(int steps)
     {
-        if (_doc is null) return;
+        if (_doc is null || steps == 0) return;
         _fitToWindow = false;
-        _zoom = EditorZoom.Step(_zoom, direction);
+        for (var i = 0; i < Math.Abs(steps); i++) _zoom = EditorZoom.Step(_zoom, Math.Sign(steps));
         UpdateImageSize();
     }
 
@@ -672,6 +680,7 @@ internal sealed class EditorWindowController
         panel.NameFieldStringValue = suggested;
         panel.CanCreateDirectories = true;
         panel.ExtensionHidden = false;
+        panel.AllowedContentTypes = [UniformTypeIdentifiers.UTTypes.Png]; // "a.jpg"를 "a.jpg.png"로 만들지 않게
         if (panel.RunModal() != 1 || panel.Url?.Path is not { } chosen) return;
         var path = chosen.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? chosen : chosen + ".png";
 

@@ -95,6 +95,7 @@ internal sealed class OverlaySession
             if (_mode == CaptureMode.Window) o.HoveredWindow = WindowRectAt(o, new CGPoint(mouse.X - f.X, mouse.Y - f.Y));
         }
 
+        NSApplication.SharedApplication.UnhideWithoutActivation(); // 편집 창을 닫으며 숨긴 앱이면 창이 안 보이므로
         foreach (var o in _overlays) o.Window!.OrderFrontRegardless();
         var key = CursorOverlay ?? _overlays[0];
         AppActivation.Activate();
@@ -139,7 +140,8 @@ internal sealed class OverlaySession
         if (_finished) return;
         var previous = CursorOverlay;
         CursorOverlay = o;
-        if (_lock.Accepts(o.Id))
+        // 다른 화면이 선택을 잡고 있어도, 아직 고르지 않은 화면이면 커서(돋보기·좌표)는 따라간다.
+        if (_lock.Accepts(o.Id) || o.Selection.Phase == SelectionPhase.Hovering)
         {
             var (x, y) = ToPixel(o, local);
             o.Selection.MouseMove(x, y, shift);
@@ -159,6 +161,12 @@ internal sealed class OverlaySession
             _pressedWindow = o.HoveredWindow;
             _pressedOn = o;
             return;
+        }
+        if (!_lock.Accepts(o.Id) && Owner() is { } other && other.Selection.Phase == SelectionPhase.Selected)
+        {
+            other.Selection.Key(SelectionKey.RightButton, fast: false, alt: false); // 고른 영역을 풀고
+            _lock.Reset();
+            Redraw(other);
         }
         if (!_lock.TryBegin(o.Id)) return;
         if (clickCount >= 2)
@@ -264,16 +272,36 @@ internal sealed class OverlaySession
         if (o.View is { } v) v.NeedsDisplay = true;
     }
 
+    /// <summary>입력 처리 중 예외가 나면 화면을 덮은 채 남지 않게 닫는다.</summary>
+    public void Guard(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write($"오버레이 입력 처리 실패: {ex}");
+            Finish(null);
+        }
+    }
+
     private void Finish(CaptureResult? result)
     {
         if (_finished) return;
         _finished = true;
         foreach (var o in _overlays)
         {
-            o.Window?.OrderOut(o.Window);
-            o.Window?.Close();
-            o.Window?.Dispose();
-            o.Image.Dispose();
+            var window = o.Window;
+            var image = o.Image;
+            window?.OrderOut(window);
+            window?.Close();
+            // 지금 그 창의 이벤트를 처리하는 중일 수 있으므로 해제는 다음 차례로 미룬다.
+            NSApplication.SharedApplication.BeginInvokeOnMainThread(() =>
+            {
+                window?.Dispose();
+                image.Dispose();
+            });
         }
         _overlays.Clear();
         _done.TrySetResult(result);

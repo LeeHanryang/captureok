@@ -16,6 +16,7 @@ internal sealed class EditorWindow : NSWindow
         : base(frame, NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable, NSBackingStore.Buffered, false)
     {
         _controller = controller; // 닫아도 해제되지 않는다 (.NET 바인딩의 NSWindow 기본값)
+        CollectionBehavior = NSWindowCollectionBehavior.MoveToActiveSpace; // 다른 데스크톱(Space)에서 캡처해도 그 자리로 온다
     }
 
     [Export("saveDocument:")]
@@ -24,11 +25,24 @@ internal sealed class EditorWindow : NSWindow
     [Export("copy:")]
     public void CopyImage(NSObject? sender) => _controller.Copy();
 
+    // 텍스트 뷰는 undo:/redo:를 직접 받지 않고 창으로 올려 보내므로, 글자를 입력하는 중이면 글자 입력만 되돌린다.
     [Export("undo:")]
-    public void UndoEdit(NSObject? sender) => _controller.Undo();
+    public void UndoEdit(NSObject? sender)
+    {
+        if (FirstResponder is NSTextView text) UndoManagerOf(text)?.Undo();
+        else _controller.Undo();
+    }
 
     [Export("redo:")]
-    public void RedoEdit(NSObject? sender) => _controller.Redo();
+    public void RedoEdit(NSObject? sender)
+    {
+        if (FirstResponder is NSTextView text) UndoManagerOf(text)?.Redo();
+        else _controller.Redo();
+    }
+
+    /// <summary>NSResponder.undoManager (.NET 바인딩에 속성이 없어 선택자로 읽는다).</summary>
+    private static NSUndoManager? UndoManagerOf(NSResponder responder) =>
+        responder.PerformSelector(new ObjCRuntime.Selector("undoManager")) as NSUndoManager;
 
     [Export("zoomIn:")]
     public void ZoomIn(NSObject? sender) => _controller.ZoomBy(+1);

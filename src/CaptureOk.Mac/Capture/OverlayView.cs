@@ -64,31 +64,34 @@ internal sealed class OverlayView : NSView
     public override void MouseMoved(NSEvent? theEvent)
     {
         if (theEvent is null) return;
+        var local = Local(theEvent);
+        // 다른 화면 위의 이동이 이 창으로 올 수 있다 — 그 화면의 오버레이가 따로 받는다.
+        if (!Bounds.Contains(local)) return;
         NSCursor.CrosshairCursor.Set();
-        _session.OnMouseMove(_overlay, Local(theEvent), Shift(theEvent));
+        _session.Guard(() => _session.OnMouseMove(_overlay, local, Shift(theEvent)));
     }
 
     public override void MouseDragged(NSEvent? theEvent)
     {
-        if (theEvent is not null) _session.OnMouseMove(_overlay, Local(theEvent), Shift(theEvent));
+        if (theEvent is not null) _session.Guard(() => _session.OnMouseMove(_overlay, Local(theEvent), Shift(theEvent)));
     }
 
     public override void MouseDown(NSEvent? theEvent)
     {
-        if (theEvent is not null) _session.OnMouseDown(_overlay, Local(theEvent), (int)theEvent.ClickCount);
+        if (theEvent is not null) _session.Guard(() => _session.OnMouseDown(_overlay, Local(theEvent), (int)theEvent.ClickCount));
     }
 
     public override void MouseUp(NSEvent? theEvent)
     {
-        if (theEvent is not null) _session.OnMouseUp(_overlay, Local(theEvent), Shift(theEvent));
+        if (theEvent is not null) _session.Guard(() => _session.OnMouseUp(_overlay, Local(theEvent), Shift(theEvent)));
     }
 
-    public override void RightMouseDown(NSEvent? theEvent) => _session.OnRightClick(_overlay);
+    public override void RightMouseDown(NSEvent? theEvent) => _session.Guard(() => _session.OnRightClick(_overlay));
 
     public override void KeyDown(NSEvent? theEvent)
     {
         if (theEvent is not null)
-            _session.OnKey(theEvent.KeyCode, Shift(theEvent), theEvent.ModifierFlags.HasFlag(NSEventModifierMask.AlternateKeyMask));
+            _session.Guard(() => _session.OnKey(theEvent.KeyCode, Shift(theEvent), theEvent.ModifierFlags.HasFlag(NSEventModifierMask.AlternateKeyMask)));
     }
 
     // ---- 그리기 ----

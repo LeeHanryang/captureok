@@ -33,3 +33,42 @@ public class EditorZoomTests
         Assert.Equal(0.33, EditorZoom.Fit(3000, 100, 1, 1000, 1000), 6);
     }
 }
+
+public class ScrollZoomTests
+{
+    [Fact(DisplayName = "mouse-wheel-click-is-one-step")]
+    public void Wheel()
+    {
+        var z = new ScrollZoom();
+        Assert.Equal(1, z.Add(3, precise: false, momentum: false));
+        Assert.Equal(-1, z.Add(-0.5, precise: false, momentum: false));
+        Assert.Equal(0, z.Add(0, precise: false, momentum: false));
+    }
+
+    [Fact(DisplayName = "trackpad-deltas-accumulate-to-steps")]
+    public void Trackpad()
+    {
+        var z = new ScrollZoom();
+        Assert.Equal(0, z.Add(10, precise: true, momentum: false));
+        Assert.Equal(0, z.Add(10, precise: true, momentum: false));
+        Assert.Equal(1, z.Add(15, precise: true, momentum: false)); // 35 → 한 단계, 5 남음
+        Assert.Equal(1, z.Add(25, precise: true, momentum: false));
+        Assert.Equal(-2, z.Add(-60, precise: true, momentum: false));
+    }
+
+    [Fact(DisplayName = "trackpad-momentum-is-ignored")]
+    public void Momentum()
+    {
+        var z = new ScrollZoom();
+        Assert.Equal(0, z.Add(500, precise: true, momentum: true));
+        Assert.Equal(0, z.Add(10, precise: true, momentum: false));
+    }
+
+    [Fact(DisplayName = "pinch-scales-without-rounding")]
+    public void Pinch()
+    {
+        Assert.Equal(1.01, EditorZoom.Scale(1.0, 0.01), 6);
+        Assert.Equal(EditorZoom.Max, EditorZoom.Scale(7.9, 0.5), 6);
+        Assert.Equal(EditorZoom.Min, EditorZoom.Scale(0.1, -0.5), 6);
+    }
+}

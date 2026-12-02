@@ -18,7 +18,6 @@ internal sealed class OverlayPanel : NSPanel
         IsOpaque = true;
         BackgroundColor = NSColor.Black;
         HasShadow = false;
-        AcceptsMouseMovedEvents = true;
         HidesOnDeactivate = false;
         SetFrame(frame, false);
     }
@@ -26,4 +25,7 @@ internal sealed class OverlayPanel : NSPanel
     public override bool CanBecomeKeyWindow => true;
 
     public override bool CanBecomeMainWindow => false;
+
+    /// <summary>저장 창 같은 모달 창이 떠 있어도 입력을 받는다 (화면이 덮인 채 갇히지 않게).</summary>
+    public override bool WorksWhenModal => true;
 }

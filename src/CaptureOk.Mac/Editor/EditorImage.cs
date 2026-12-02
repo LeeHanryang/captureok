@@ -13,7 +13,8 @@ internal sealed class EditorImage : IDisposable
         Height = result.Height;
         Scale = result.Scale;
         Image = ImageUtil.ToCGImage(Bgra, Width, Height);
-        Effects = new EffectCache(Bgra, Width, Height);
+        // 효과 결과는 원본 크기를 넘지 않으므로 원본의 3배까지 담으면 그릴 때마다 다시 계산하는 일이 없다.
+        Effects = new EffectCache(Bgra, Width, Height, Math.Max(EffectCache.DefaultMaxBytes, (long)Width * Height * 4 * 3));
     }
 
     public byte[] Bgra { get; }

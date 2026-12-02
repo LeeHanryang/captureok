@@ -16,6 +16,7 @@ internal sealed class CaptureCoordinator(Action<CaptureResult> captured, Func<bo
     public async void Start(CaptureMode mode, bool fromMenu = false)
     {
         if (_busy) return; // 고르는 중에 단축키를 또 누르면 무시
+        if (NSApplication.SharedApplication.ModalWindow is not null) return; // 저장 창·알림이 떠 있는 동안은 무시
         _busy = true;
         var previous = NSWorkspace.SharedWorkspace.FrontmostApplication;
         CaptureResult? result = null;
@@ -29,6 +30,11 @@ internal sealed class CaptureCoordinator(Action<CaptureResult> captured, Func<bo
                 AppLog.Write($"{mode} 캡처 {result.Width}×{result.Height} (배율 {result.Scale})");
                 captured(result);
             }
+        }
+        catch (CaptureFailedException ex)
+        {
+            AppLog.Write($"{mode} 캡처 실패: {ex.Message}");
+            Alerts.Warning("캡처하지 못했습니다", ex.Message);
         }
         catch (Exception ex)
         {
@@ -68,7 +74,7 @@ internal sealed class CaptureCoordinator(Action<CaptureResult> captured, Func<bo
                 if (shots is not { Count: > 0 }) return null;
                 var shot = shots[0];
                 var rect = p.Rect.Intersect(new PixelRect(0, 0, shot.Width, shot.Height));
-                if (rect.IsEmpty) return null;
+                if (rect.IsEmpty) return await SelectAsync(CaptureMode.Region, displays, settings);
                 return new CaptureResult(BgraImage.Crop(shot.Bgra, shot.Width, shot.Height, rect), rect.Width, rect.Height, p.Display.Scale, p.Display.Id, rect);
             }
             default:

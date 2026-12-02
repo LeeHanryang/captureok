@@ -15,7 +15,7 @@ internal readonly record struct EffectJob(bool Blur, PixelRegion Region, int Str
 internal sealed class EffectCache(byte[] pixels, int width, int height, long maxBytes = EffectCache.DefaultMaxBytes) : IDisposable
 {
     public const long DefaultMaxBytes = 64L * 1024 * 1024;
-    private const int MaxEntries = 64;
+    private const int MaxEntries = 256;
     private const int BlurPasses = 3;
     private const double Epsilon = 1e-6;
 
