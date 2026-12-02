@@ -15,12 +15,14 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Xcode 고르기 (가장 새 버전)
+      # 맥 워크로드(Microsoft.macOS.Sdk 26.0)가 요구하는 Xcode 26.0 계열을 고른다.
+      - name: Xcode 고르기
         run: |
-          ls -d /Applications/Xcode*.app
-          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-          sudo xcode-select -s "$XCODE"
+          for x in /Applications/Xcode_26.0.1.app /Applications/Xcode_26.0.app /Applications/Xcode_26.1.app; do
+            if [ -d "$x" ]; then sudo xcode-select -s "$x"; break; fi
+          done
           xcodebuild -version
+          xcrun --sdk macosx --show-sdk-path
 
       - name: 맥 워크로드 설치
         run: dotnet workload install macos
